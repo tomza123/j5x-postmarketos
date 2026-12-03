@@ -1,0 +1,12 @@
+[Unit]
+Description=Screen blanking and auto-shutdown on inactivity
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/idle-monitor.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

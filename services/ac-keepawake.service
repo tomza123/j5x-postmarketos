@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep the device awake while the charger is connected
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ac-keepawake.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

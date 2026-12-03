@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep the modem remoteproc off (we do not use calls/SMS)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl stop q6voiced ModemManager 2>/dev/null; echo stop > /sys/class/remoteproc/remoteproc0/state 2>/dev/null || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

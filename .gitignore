@@ -1,0 +1,5 @@
+*.img
+*.ext4
+*.raw
+*.bundle
+__pycache__/

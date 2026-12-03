@@ -1,0 +1,13 @@
+[Unit]
+Description=Battery charge limit (70%)
+After=sys-kernel-debug.mount local-fs.target
+RequiresMountsFor=/sys/kernel/debug
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/charge-limit.sh --loop
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

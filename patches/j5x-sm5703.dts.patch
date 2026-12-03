@@ -1,0 +1,161 @@
+diff --git a/arch/arm64/boot/dts/qcom/msm8916-samsung-j5x.dts b/arch/arm64/boot/dts/qcom/msm8916-samsung-j5x.dts
+index 3d81c749f..25ad27f66 100644
+--- a/arch/arm64/boot/dts/qcom/msm8916-samsung-j5x.dts
++++ b/arch/arm64/boot/dts/qcom/msm8916-samsung-j5x.dts
+@@ -34,6 +34,121 @@ reg_vdd_tsp_a: regulator-vdd-tsp-a {
+ 		pinctrl-0 = <&tsp_ldo_en_default>;
+ 		pinctrl-names = "default";
+ 	};
++
++	/*
++	 * SM5703 fuel gauge sits on a bit-banged I2C bus (downstream:
++	 * i2c_10, SDA GPIO16 / SCL GPIO17, alert on GPIO21).
++	 */
++	i2c_fg: i2c-fg {
++		compatible = "i2c-gpio";
++
++		sda-gpios = <&tlmm 16 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++		scl-gpios = <&tlmm 17 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++
++		pinctrl-0 = <&fg_i2c_default>;
++		pinctrl-names = "default";
++
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		fuel-gauge@71 {
++			compatible = "siliconmitus,sm5703-fuel-gauge";
++			reg = <0x71>;
++
++			interrupts-extended = <&tlmm 21 IRQ_TYPE_EDGE_FALLING>;
++
++			pinctrl-0 = <&fg_int_default>;
++			pinctrl-names = "default";
++
++			/* Values from downstream msm8916-sec-j5x-battery-r00.dtsi */
++			siliconmitus,battery-table-0 = <0x1400 0x1b99 0x1c6a 0x1d31
++							0x1d6b 0x1d91 0x1de0 0x1e31
++							0x1e67 0x1eb4 0x1f0f 0x1f86
++							0x205e 0x2131 0x223e 0x2400>;
++			siliconmitus,battery-table-1 = <0x1400 0x1b99 0x1c6a 0x1d31
++							0x1d6b 0x1d91 0x1de0 0x1e31
++							0x1e67 0x1eb4 0x1f0f 0x1f86
++							0x205e 0x2131 0x223e 0x2400>;
++			siliconmitus,battery-table-2 = <0x0000 0x0034 0x0083 0x0106
++							0x0168 0x0353 0x049b 0x072b
++							0x09ba 0x0c49 0x0e35 0x0f7c
++							0x12b0 0x153f 0x1810 0x181c>;
++			siliconmitus,rce = <0x0749 0x0580 0x0371>;
++			siliconmitus,dtcd = <0x0001>;
++			siliconmitus,rs = <0x01ae>;
++			siliconmitus,rs-mix-factor = <0x047a>;
++			siliconmitus,rs-max = <0x3800>;
++			siliconmitus,rs-min = <0x00a4>;
++			siliconmitus,vit-period = <0x3506>;
++			siliconmitus,mix-rate = <0x0403>;
++			siliconmitus,mix-init-blank = <0x0004>;
++			siliconmitus,volt-cal = <0x809e>;
++			siliconmitus,curr-cal = <0x7585>;
++			siliconmitus,topoff-soc = <0x0005>;
++		};
++	};
++
++	/*
++	 * The SM5703 PMIC (regulators + charger) is on its own bit-banged
++	 * I2C bus (downstream: i2c_11, SDA GPIO22 / SCL GPIO23, reset GPIO24).
++	 */
++	i2c_pmic: i2c-pmic {
++		compatible = "i2c-gpio";
++
++		sda-gpios = <&tlmm 22 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++		scl-gpios = <&tlmm 23 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++
++		pinctrl-0 = <&pmic_i2c_default>;
++		pinctrl-names = "default";
++
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		pmic@49 {
++			compatible = "siliconmitus,sm5703";
++			reg = <0x49>;
++
++			reset-gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
++
++			pinctrl-0 = <&pmic_reset_default>;
++			pinctrl-names = "default";
++
++			regulators {
++				reg_cam_sensor_a2p8: ldo1 {
++					regulator-name = "cam_sensor_a2p8";
++					regulator-min-microvolt = <2800000>;
++					regulator-max-microvolt = <2800000>;
++				};
++
++				reg_vdd_motor: ldo2 {
++					regulator-name = "vdd_motor";
++					regulator-min-microvolt = <1500000>;
++					regulator-max-microvolt = <3300000>;
++				};
++
++				reg_vdd_tsp: ldo3 {
++					regulator-name = "vdd_tsp";
++					regulator-min-microvolt = <2800000>;
++					regulator-max-microvolt = <3300000>;
++				};
++
++				reg_cam_sensor_core: buck {
++					regulator-name = "cam_sensor_core";
++					regulator-min-microvolt = <1500000>;
++					regulator-max-microvolt = <1500000>;
++				};
++
++				reg_usbldo1: usbldo1 {
++					regulator-name = "usbldo1";
++					regulator-always-on;
++				};
++
++				reg_usbldo2: usbldo2 {
++					regulator-name = "usbldo2";
++				};
++			};
++		};
++	};
+ };
+ 
+ &accelerometer {
+@@ -83,6 +198,34 @@ tsp_ldo_en_default: tsp-ldo-en-default-state {
+ 		drive-strength = <2>;
+ 		bias-disable;
+ 	};
++
++	fg_i2c_default: fg-i2c-default-state {
++		pins = "gpio16", "gpio17";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	fg_int_default: fg-int-default-state {
++		pins = "gpio21";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	pmic_i2c_default: pmic-i2c-default-state {
++		pins = "gpio22", "gpio23";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	pmic_reset_default: pmic-reset-default-state {
++		pins = "gpio24";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
+ };
+ 
+ &accel_int_default {

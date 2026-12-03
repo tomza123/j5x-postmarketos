@@ -1,0 +1,11 @@
+[Unit]
+Description=WiFi power save (wcn36xx)
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/bin/iw dev wlan0 set power_save on || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
