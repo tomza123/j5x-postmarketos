@@ -16,7 +16,7 @@ reproduce it.
 | SoC | Qualcomm MSM8916, 4× Cortex-A53 |
 | RAM / display | 2 GB / 720×1280 OLED |
 | Bootloader | lk2nd `09fb57e-no-screen-log` (replaces Android boot on `p16`) |
-| Kernel | `linux-postmarketos-qcom-msm8916` 6.12.1-r14 |
+| Kernel | `linux-postmarketos-qcom-msm8916` 6.12.1-r15 |
 | Rootfs | postmarketOS v26.06, ext4 on `userdata` (`p28`) |
 | Boot files | ext2 on `system` (`p25`), extlinux |
 | UI | console + cage/Wayland (separate app) |
@@ -31,7 +31,7 @@ Samsung aboot (p16)
 ## What works
 
 - Boot from eMMC via lk2nd + extlinux
-- Display (720×1280), brightness 0–255, touchscreen
+- Display (720×1280), brightness 0–255, touchscreen, capacitive touch keys
 - Wi-Fi, SSH, USB networking (`172.16.42.1`)
 - Bluetooth (basic)
 - Audio playback and microphone (with the ALSA/UCM quirks described in the doc)
@@ -56,7 +56,7 @@ Samsung aboot (p16)
 |---|---|
 | [`REPRODUCE.md`](REPRODUCE.md) | Full write-up (English): boot chain, lk2nd, pmbootstrap, migration to eMMC, gotchas, restore |
 | [`REPRODUCE.et.md`](REPRODUCE.et.md) | Same document in Estonian |
-| `patches/` | 8 kernel patches (SM5703 MFD/regulators/fuel gauge/charger, j5x DT, regmap debugfs, panel backlight) |
+| `patches/` | 10 kernel patches (SM5703 MFD/regulators/fuel gauge/charger, j5x DT, regmap debugfs, panel backlight, Coreriver touch keys) |
 | `config/` | Exact kernel config (`config-postmarketos-qcom-msm8916.aarch64`) |
 | `services/` | charge-limit, idle-monitor, ac-keepawake, modem-off, Wi-Fi powersave |
 

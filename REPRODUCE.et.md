@@ -1,7 +1,7 @@
 # Samsung Galaxy J5 (2016) — Linuxi pealelaskmine
 
 **Seis:** 2026-12-03. Telefon töötab sisemisest mälust postmarketOS-iga, ilma
-Androidita. Kernel 6.12.1-msm8916, pmOS v26.06, lk2nd bootloader.
+Androidita. Kernel 6.12.1-msm8916-r15, pmOS v26.06, lk2nd bootloader.
 
 See dokument kirjeldab ainult Linuxi pealelaskmist: mida tegime, mida see
 nõuab, mis tööle hakkas ja mis mitte. Jutumasin/LLM osa on eraldi teema.
@@ -39,7 +39,7 @@ lk2nd-i, mitte Androidi kernelit.
   4× Cortex-A53, 2 GB RAM (kasutatav ~1,8 GiB), 720×1280 OLED.
 - Host: Arch Linux, `pmbootstrap` + pmaports **v26.06**, `heimdall`,
   `android-tools` (fastboot/adb), `e2fsprogs`, `rsync`.
-- Kernel: `linux-postmarketos-qcom-msm8916` **6.12.1-r14**
+- Kernel: `linux-postmarketos-qcom-msm8916` **6.12.1-r15**
   (msm8916-mainline/linux, tag `v6.12.1-msm8916`).
 - pmOS: `postmarketos v26.06`, kasutaja `tom` (uid 10000), hostname
   `samsung-j5x`.
@@ -204,7 +204,7 @@ SSH:       yes
 
 ### 5.2 Kernelipatchid
 
-Lõplikusse paketti läks **8 patchit** (failid on `patches/` kaustas):
+Lõplikusse paketti läks **10 patchit** (failid on `patches/` kaustas):
 
 | Patch | Mida teeb |
 |---|---|
@@ -216,6 +216,8 @@ Lõplikusse paketti läks **8 patchit** (failid on `patches/` kaustas):
 | `j5x-sm5703.dts.patch` | j5x DT: SM5703 @0x49, fuel gauge @0x71, aku tabelid |
 | `0013-regmap-allow-write-via-debugfs.patch` | regmap debugfs kirjutatav (charge-limit) |
 | `0014-panel-samsung-s6e8aa5x01-add-backlight.patch` | paneeli backlight (`/sys/class/backlight/panel`) |
+| `0005-Input-tm2-touchkey-Add-Coreriver-TC300K-bitmap-key-r.patch` | `tm2-touchkey`: Coreriver TC300K bitmap-variant (vajutused alumises, vabastused ülemises poolbais) |
+| `0015-arm64-dts-qcom-samsung-j5x-add-touchkeys.patch` | j5x DT: i2c-touchkey @0x20, GPIO 101/102 SDA/SCL, IRQ 98, 3,3 V enable 120, `KEY_APPSELECT`/`KEY_BACK` |
 
 Patchid lisatakse pmaports kernelipaketi `source=` reale ja `sha512sums`-i.
 Kõige lihtsam: kopeeri `patches/*` kausta
@@ -231,6 +233,7 @@ CONFIG_MFD_SM5703=m
 CONFIG_REGULATOR_SM5703=m
 CONFIG_BATTERY_SM5703=m
 CONFIG_CHARGER_SM5703=m
+CONFIG_KEYBOARD_TM2_TOUCHKEY=m   # oli baaskonfigis juba olemas
 CONFIG_INTERCONNECT_QCOM=y
 CONFIG_INTERCONNECT_QCOM_MSM8916=y
 CONFIG_SUSPEND=y
@@ -380,6 +383,7 @@ leidma p25 extlinux'i ja käivitama pmOS-i p28-lt.
 | Ekraan 720×1280 | ✅ | DSI, msmdrmfb |
 | Heledus 0–255 | ✅ | `/sys/class/backlight/panel/` |
 | Puuteekraan | ✅ | Imagis IST3038C |
+| Puuteklahvid | ✅ | Coreriver TC300K; vasak = `KEY_MENU` (139), parem = `KEY_BACK` (158) |
 | Wi-Fi | ✅ | WCNSS + NetworkManager |
 | SSH / USB-võrk | ✅ | 172.16.42.1, `cdc_ncm` |
 | Bluetooth | ✅ | bluez, `hci0` (põhifunktsioonid testitud) |
@@ -392,6 +396,19 @@ leidma p25 extlinux'i ja käivitama pmOS-i p28-lt.
 | GPU / DRM | ✅ | Adreno A300 firmware, `/dev/dri` (UI kasutab cairo't) |
 | LED-id | ✅ | `/sys/class/leds/led` (max 8) |
 
+### Puuteklahvid
+
+Puuteklahvid on Coreriver TC300K downstream'i `i2c_7` siinil (SDA GPIO 101,
+SCL GPIO 102, langeva frondiga IRQ GPIO 98, 3,3 V toide GPIO 120). `0005`
+lisab `tm2-touchkey`-le bitmap-variandi (vajutused alumises, vabastused
+ülemises poolbais); `0015` lisab DT-sõlme aadressil `0x20` klahvidega
+`KEY_APPSELECT` ja `KEY_BACK`.
+
+Pärast booti seob kernel seadme `2-0020` ja loob sisendseadme
+`tm2-touchkey`. Olemasolev udev-klahvikaart teeb vasakust klahvist
+`KEY_MENU` (139), parem jääb `KEY_BACK` (158). Mõlema vajutus ja vabastus
+jõuavad sündmustena kohale — seda kasutab Jutumasin mängus.
+
 Mõõdetud energiakulu (aku, laadija lahti): ekraan sees −105 mA, ekraan kinni
 −69 mA. Suspendi pole, seega 10 min idle → `poweroff` (0 mA).
 
@@ -402,7 +419,7 @@ Mõõdetud energiakulu (aku, laadija lahti): ekraan sees −105 mA, ekraan kinni
 | Asi | Seis | Põhjus / lahendus |
 |---|---|---|
 | **Suspend / s2idle** | ❌ | Uni läheb, aga **ei ärka** toitenupust ega USB-st. Mainline'is puudub msm8916 MPM/RPM wakeup. `sleep.target`/`suspend.target` on maskeeritud; asenduseks auto-shutdown. |
-| **Kaamera** | ❌ | S5K5E3 draiveripatchid on olemas, aga ei läinud lõplikku kernelipaketti (r14) ega ole userspace'i. `/dev/video*` on ainult Venus encode/decode. |
+| **Kaamera** | ❌ | S5K5E3 draiveripatchid on olemas, aga ei läinud lõplikku kernelipaketti (r15) ega ole userspace'i. `/dev/video*` on ainult Venus encode/decode. |
 | **Modem: kõned, SMS, mobiilne nett** | ❌ / ei kasuta | Modem (remoteproc0) töötab ainult heli DSP jaoks (`q6voiced`). `modem-off.service` on väljas, muidu audio kaob. Mobiilset nett/kõnesid ei seadistanud. |
 | **GNSS** | ❌ | Sõltub modemist; modem on enamasti väljas. |
 | **Lähedusandur** | ❌ | `gp2ap002` DT-patch ei läinud lõplikku paketti; `/sys/bus/iio` on ainult ADC + kiirendusandur. |
@@ -486,7 +503,7 @@ system/data.
 
 | Fail | Asukoht |
 |---|---|
-| Kernelipatchid (8) | `patches/` |
+| Kernelipatchid (10) | `patches/` |
 | Kernel config | `config/config-postmarketos-qcom-msm8916.aarch64` |
 | DT patch | `patches/j5x-sm5703.dts.patch` |
 | pmOS teenused | `services/` (charge-limit, idle-monitor, ac-keepawake, modem-off) |

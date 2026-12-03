@@ -1,7 +1,7 @@
 # Samsung Galaxy J5 (2016) — Running Linux
 
 **Status:** 2026-12-03. The phone runs postmarketOS from internal storage,
-without Android. Kernel 6.12.1-msm8916, pmOS v26.06, lk2nd bootloader.
+without Android. Kernel 6.12.1-msm8916-r15, pmOS v26.06, lk2nd bootloader.
 
 This document covers only the Linux bring-up: what we did, what it requires,
 what works and what does not. The Jutumasin/LLM stack is a separate topic.
@@ -39,7 +39,7 @@ not the Android kernel.
   4× Cortex-A53, 2 GB RAM (~1.8 GiB usable), 720×1280 OLED.
 - Host: Arch Linux, `pmbootstrap` + pmaports **v26.06**, `heimdall`,
   `android-tools` (fastboot/adb), `e2fsprogs`, `rsync`.
-- Kernel: `linux-postmarketos-qcom-msm8916` **6.12.1-r14**
+- Kernel: `linux-postmarketos-qcom-msm8916` **6.12.1-r15**
   (msm8916-mainline/linux, tag `v6.12.1-msm8916`).
 - pmOS: `postmarketos v26.06`, user `tom` (uid 10000), hostname
   `samsung-j5x`.
@@ -209,7 +209,7 @@ SSH:       yes
 
 ### 5.2 Kernel patches
 
-The final package contains **8 patches** (files in `patches/`):
+The final package contains **10 patches** (files in `patches/`):
 
 | Patch | What it does |
 |---|---|
@@ -221,6 +221,8 @@ The final package contains **8 patches** (files in `patches/`):
 | `j5x-sm5703.dts.patch` | j5x DT: SM5703 @0x49, fuel gauge @0x71, battery tables |
 | `0013-regmap-allow-write-via-debugfs.patch` | make regmap debugfs writable (charge-limit) |
 | `0014-panel-samsung-s6e8aa5x01-add-backlight.patch` | panel backlight (`/sys/class/backlight/panel`) |
+| `0005-Input-tm2-touchkey-Add-Coreriver-TC300K-bitmap-key-r.patch` | `tm2-touchkey`: add the Coreriver TC300K bitmap variant (press bits low nibble, release bits high nibble) |
+| `0015-arm64-dts-qcom-samsung-j5x-add-touchkeys.patch` | j5x DT: i2c-touchkey at `0x20`, GPIO 101/102 SDA/SCL, IRQ 98, 3.3 V enable 120, `KEY_APPSELECT`/`KEY_BACK` |
 
 Add the patches to the pmaports kernel package's `source=` and
 `sha512sums`. Easiest: copy `patches/*` into
@@ -236,6 +238,7 @@ CONFIG_MFD_SM5703=m
 CONFIG_REGULATOR_SM5703=m
 CONFIG_BATTERY_SM5703=m
 CONFIG_CHARGER_SM5703=m
+CONFIG_KEYBOARD_TM2_TOUCHKEY=m   # already present in the base config
 CONFIG_INTERCONNECT_QCOM=y
 CONFIG_INTERCONNECT_QCOM_MSM8916=y
 CONFIG_SUSPEND=y
@@ -385,6 +388,7 @@ lk2nd should find extlinux on p25 and boot pmOS from p28.
 | Display 720×1280 | ✅ | DSI, msmdrmfb |
 | Brightness 0–255 | ✅ | `/sys/class/backlight/panel/` |
 | Touchscreen | ✅ | Imagis IST3038C |
+| Capacitive touch keys | ✅ | Coreriver TC300K; left = `KEY_MENU` (139), right = `KEY_BACK` (158) |
 | Wi-Fi | ✅ | WCNSS + NetworkManager |
 | SSH / USB networking | ✅ | 172.16.42.1, `cdc_ncm` |
 | Bluetooth | ✅ | bluez, `hci0` (basic functionality tested) |
@@ -397,6 +401,19 @@ lk2nd should find extlinux on p25 and boot pmOS from p28.
 | GPU / DRM | ✅ | Adreno A300 firmware, `/dev/dri` (UI uses cairo) |
 | LEDs | ✅ | `/sys/class/leds/led` (max 8) |
 
+### Touch keys
+
+The capacitive keys are a Coreriver TC300K on the downstream `i2c_7` bus
+(SDA GPIO 101, SCL GPIO 102, falling-edge IRQ GPIO 98, 3.3 V enable GPIO 120).
+`0005` adds the bitmap variant to `tm2-touchkey` (press bits in the low
+nibble, release bits in the high nibble); `0015` adds the DT node at address
+`0x20` with `KEY_APPSELECT` and `KEY_BACK`.
+
+After boot the kernel binds `2-0020` and creates the input device
+`tm2-touchkey`. The existing udev keymap turns the left key into `KEY_MENU`
+(139); the right one stays `KEY_BACK` (158). Both press and release events
+are delivered — this is what the Jutumasin game uses.
+
 Measured power draw (battery, charger disconnected): screen on −105 mA,
 screen off −69 mA. There is no suspend, so 10 min idle → `poweroff` (0 mA).
 
@@ -407,7 +424,7 @@ screen off −69 mA. There is no suspend, so 10 min idle → `poweroff` (0 mA).
 | Item | Status | Reason / workaround |
 |---|---|---|
 | **Suspend / s2idle** | ❌ | It sleeps but **does not wake** from the power button or USB. Mainline lacks msm8916 MPM/RPM wakeup. `sleep.target`/`suspend.target` are masked; replaced by auto-shutdown. |
-| **Camera** | ❌ | S5K5E3 driver patches exist, but did not go into the final kernel package (r14) and there is no userspace. `/dev/video*` is only Venus encode/decode. |
+| **Camera** | ❌ | S5K5E3 driver patches exist, but did not go into the final kernel package (r15) and there is no userspace. `/dev/video*` is only Venus encode/decode. |
 | **Modem: calls, SMS, mobile data** | ❌ / unused | The modem (remoteproc0) runs only for the audio DSP (`q6voiced`). `modem-off.service` is disabled, otherwise audio disappears. Mobile data/calls were not set up. |
 | **GNSS** | ❌ | Depends on the modem; the modem is usually off. |
 | **Proximity sensor** | ❌ | The `gp2ap002` DT patch did not go into the final package; `/sys/bus/iio` has only ADC + accelerometer. |
@@ -492,7 +509,7 @@ system/data.
 
 | File | Location |
 |---|---|
-| Kernel patches (8) | `patches/` |
+| Kernel patches (10) | `patches/` |
 | Kernel config | `config/config-postmarketos-qcom-msm8916.aarch64` |
 | DT patch | `patches/j5x-sm5703.dts.patch` |
 | pmOS services | `services/` (charge-limit, idle-monitor, ac-keepawake, modem-off) |
